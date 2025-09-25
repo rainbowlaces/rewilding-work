@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Don't Panic: An Interactive Exploration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #1a1a1a;
+        }
+        .nav-link {
+            transition: color 0.3s, border-bottom-color 0.3s;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #D97706; /* amber-600 */
+            border-bottom-color: #D97706;
+        }
+        .section-title {
+            font-weight: 700;
+            font-size: 2.25rem;
+            line-height: 2.5rem;
+            letter-spacing: -0.025em;
+        }
+        .section-subtitle {
+            font-weight: 400;
+            font-size: 1.125rem;
+            line-height: 1.75rem;
+            color: #525252;
+        }
+        .stimulus-line {
+            transition: all 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        .stimulus-node {
+            transition: all 0.5s ease-in-out;
+        }
+        .pause-node {
+            transition: opacity 0.5s ease-in-out 0.4s, transform 0.5s ease-in-out 0.4s;
+            opacity: 0;
+            transform: scale(0.5);
+        }
+        .card {
+            transform-style: preserve-3d;
+            transition: transform 0.7s;
+        }
+        .card-face {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        .tab-button.active {
+            border-color: #D97706;
+            color: #D97706;
+            font-weight: 500;
+        }
+        #soma-body:hover #soma-gut, 
+        #soma-body:hover #soma-brain {
+            fill: #FB923C; /* orange-400 */
+        }
+        #soma-body:hover #soma-path {
+            stroke: #FB923C;
+            stroke-dasharray: 8;
+            animation: dash 1.5s linear infinite;
+        }
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -100;
+            }
+        }
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 600px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 300px;
+            max-height: 400px; 
+        }
+        @media (min-width: 768px) { 
+            .chart-container { 
+                height: 350px; 
+            } 
+        }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: A single-page, vertical narrative structure. The user scrolls through a story that begins with the core problem (stimulus-response), explains the underlying neuroscience ("The Hardware"), presents solutions ("Rewilding Your Mind"), and finally introduces the key thinkers and further resources. This linear, guided flow is chosen for its clarity in explaining a complex psychological concept, making it more digestible than a dashboard. Key interactions include an animated diagram, hover effects, tabs, and flip cards to encourage exploration and engagement at each stage. -->
+    <!-- Visualization & Content Choices: 
+        - Stimulus-Response Diagram: Goal=Inform/Engage, Viz=HTML/CSS/JS diagram, Interaction=Click to animate 'the space', Justification=Visually demonstrates the workshop's core thesis. Method=Vanilla JS.
+        - Ambiguity Tolerance Chart: Goal=Compare, Viz=Bar Chart, Interaction=Click buttons to see descriptions, Justification=Clearly compares low vs. high tolerance states. Library=Chart.js.
+        - Flow Model Chart: Goal=Organize/Relate, Viz=2D scatter plot, Interaction=Hover for tooltips, Justification=Classic, effective model for this specific theory. Library=Chart.js.
+        - Scientist Flip Cards: Goal=Inform, Viz=HTML/CSS Cards, Interaction=Click to flip, Justification=Engaging, space-saving way to show bios. Method=Vanilla JS.
+        - Soma-Signaling Body Diagram: Goal=Inform/Engage, Viz=HTML/CSS/JS, Interaction=Hover to highlight gut-brain path, Justification=Visually explains the 'gut feeling' concept simply. Method=Inline HTML/CSS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="antialiased">
+
+    <nav id="navbar" class="sticky top-0 z-50 bg-[#FDFBF8]/80 backdrop-blur-sm border-b border-gray-200/50">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <span class="font-bold text-xl text-amber-700">Don't Panic</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#problem" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700">The Space</a>
+                        <a href="#hardware" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700">The Hardware</a>
+                        <a href="#rewilding" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700">Rewilding</a>
+                        <a href="#scientists" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700">The Scientists</a>
+                        <a href="#resources" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700">Resources</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <!-- Hero Section -->
+        <section id="hero" class="py-20 md:py-32">
+            <div class="max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
+                <h1 class="text-4xl md:text-6xl font-extrabold tracking-tighter text-amber-800 leading-tight">An Interactive Exploration.</h1>
+                <p class="mt-6 text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
+                    The quality of your leadership, your decisions, and your life depends on your ability to make the space between stimulus and response just a fraction of a second longer. Let's explore that space.
+                </p>
+            </div>
+        </section>
+
+        <!-- The Core Problem Section -->
+        <section id="problem" class="py-20 bg-amber-50/50">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+                <h2 class="section-title">The Space Between</h2>
+                <p class="section-subtitle mt-4 max-w-3xl mx-auto">
+                    Our brains are wired for instant reaction. A stimulus occurs, and we respond automatically. But our power lies in creating a conscious pause between the two. This section introduces that fundamental concept. You can click the button below to see how introducing a pause changes our cognitive flow.
+                </p>
+
+                <div class="mt-16">
+                    <div class="flex items-center justify-center space-x-4 md:space-x-8">
+                        <div id="stimulus" class="stimulus-node bg-white shadow-lg rounded-full w-24 h-24 md:w-32 md:h-32 flex items-center justify-center p-2 text-center font-bold text-amber-800">Stimulus</div>
+                        
+                        <div class="flex-grow h-2 rounded-full bg-gray-200 relative overflow-hidden">
+                            <div id="stimulus-line-bg" class="stimulus-line h-full bg-amber-500 transition-all duration-700" style="width: 100%;"></div>
+                        </div>
+
+                        <div id="pause-container" class="relative flex justify-center" style="width: 0px; transition: width 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);">
+                            <div id="pause" class="pause-node absolute bg-white shadow-lg rounded-full w-24 h-24 md:w-32 md:h-32 flex items-center justify-center p-2 text-center font-bold text-amber-800" style="left: -48px; top: -48px;">The Space<br>(Choice)</div>
+                        </div>
+                        
+                        <div id="response" class="stimulus-node bg-white shadow-lg rounded-full w-24 h-24 md:w-32 md:h-32 flex items-center justify-center p-2 text-center font-bold text-amber-800">Response</div>
+                    </div>
+                </div>
+
+                <button id="pause-button" class="mt-16 bg-amber-600 text-white font-bold py-3 px-8 rounded-full shadow-lg hover:bg-amber-700 transition duration-300">
+                    Create Space
+                </button>
+            </div>
+        </section>
+
+        <!-- The "Hardware" Section -->
+        <section id="hardware" class="py-24">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <h2 class="section-title">Your Ancient Hardware</h2>
+                    <p class="section-subtitle mt-4 max-w-3xl mx-auto">
+                        Why is creating that space so hard? Our brains and bodies evolved for a world that no longer exists. We run ancient, hyper-efficient software for threat detection that often misfires in the modern world. This section breaks down the three key components of our internal hardware.
+                    </p>
+                </div>
+                <div class="grid md:grid-cols-3 gap-8 text-center">
+                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+                        <div class="text-4xl mb-4">🧠</div>
+                        <h3 class="text-xl font-bold mb-2">The Brain's First Responder</h3>
+                        <p class="text-gray-600">The **amygdala**, part of our primal brain, acts as a rapid threat detector. It triggers an instant fight-or-flight response before our conscious mind can even process what's happening. It's fast, but often wrong.</p>
+                    </div>
+                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 relative">
+                        <div id="soma-body" class="w-48 h-48 mx-auto cursor-pointer" title="Hover to see the gut-brain connection">
+                           <div class="w-full h-full relative group">
+                                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-gray-500 text-sm opacity-100 group-hover:opacity-0 transition">Hover Me</div>
+                                <canvas id="soma-canvas" class="w-full h-full"></canvas>
+                                <div class="absolute top-0 left-0 w-full h-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center">
+                                    <span class="font-semibold text-amber-600">Gut-Brain Axis</span>
+                                    <span class="text-xs text-gray-500">Soma-Signaling</span>
+                                </div>
+                           </div>
+                        </div>
+                        <h3 class="text-xl font-bold mb-2">The Body's Intelligence</h3>
+                        <p class="text-gray-600">Your "gut feeling" is real. It's **soma-signaling**—a rush of information from your body's "second brain" (the gut) to your actual brain. This ancient system communicates risk and safety long before logic kicks in.</p>
+                    </div>
+                    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+                        <div class="text-4xl mb-4">🌳🏭</div>
+                        <h3 class="text-xl font-bold mb-2">The Modern Mismatch</h3>
+                        <p class="text-gray-600">Our hardware is "feral"—built for the complex, ambiguous forest. But modern work is a factory, demanding predictability and control. This mismatch is why we feel stressed by uncertainty; our tools aren't built for the job.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rewilding Your Mind Section -->
+        <section id="rewilding" class="py-24 bg-amber-50/50">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <h2 class="section-title">Rewilding Your Mind</h2>
+                    <p class="section-subtitle mt-4 max-w-3xl mx-auto">
+                        If our hardware is outdated, how do we adapt? By "rewilding" our cognition—reawakening the dormant skills we already possess. This involves embracing ambiguity, rediscovering intuitive ways of knowing, and understanding the conditions for optimal experience.
+                    </p>
+                </div>
+
+                <div class="w-full">
+                    <div class="flex justify-center border-b border-gray-200 mb-8">
+                        <button class="tab-button active py-2 px-6 border-b-2 border-transparent text-lg text-gray-600" data-tab="ambiguity">Ambiguity Tolerance</button>
+                        <button class="tab-button py-2 px-6 border-b-2 border-transparent text-lg text-gray-600" data-tab="cognition">Feral Cognition</button>
+                        <button class="tab-button py-2 px-6 border-b-2 border-transparent text-lg text-gray-600" data-tab="flow">Flow State</button>
+                    </div>
+
+                    <div id="ambiguity" class="tab-content">
+                        <p class="text-center text-gray-600 mb-8">This measures your reaction to uncertainty. A low tolerance leads to stress and a need for closure, while a high tolerance fosters curiosity and resilience. You can strengthen it with practice. Use the buttons below to learn about each state.</p>
+                        <div class="chart-container"><canvas id="ambiguityChart"></canvas></div>
+                         <div id="ambiguity-description" class="mt-4 text-center text-gray-700 min-h-[4rem] p-4 bg-white rounded-lg shadow-inner">
+                            Click a bar to learn more.
+                        </div>
+                    </div>
+                    <div id="cognition" class="tab-content hidden">
+                        <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
+                            <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <h4 class="font-bold">Pattern Recognition</h4>
+                                <p class="text-sm text-gray-600">Seeing the whole, not just the parts.</p>
+                            </div>
+                            <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <h4 class="font-bold">Sensory Immersion</h4>
+                                <p class="text-sm text-gray-600">Trusting what you feel, see, and hear.</p>
+                            </div>
+                            <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <h4 class="font-bold">Relational Attunement</h4>
+                                <p class="text-sm text-gray-600">Sensing group dynamics and unspoken cues.</p>
+                            </div>
+                            <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <h4 class="font-bold">Embodied Risk-Taking</h4>
+                                <p class="text-sm text-gray-600">Making decisions with incomplete data.</p>
+                            </div>
+                            <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <h4 class="font-bold">Non-Linear Knowing</h4>
+                                <p class="text-sm text-gray-600">Accepting that insight can come from anywhere.</p>
+                            </div>
+                             <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <h4 class="font-bold">Adaptive Navigation</h4>
+                                <p class="text-sm text-gray-600">Finding the path by walking it.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="flow" class="tab-content hidden">
+                        <p class="text-center text-gray-600 mb-8">Defined by Mihaly Csikszentmihalyi, "Flow" is the state of optimal experience where you're fully immersed in an activity. It's the sweet spot where the challenge of a task perfectly matches your skill level, leading to deep engagement and focus.</p>
+                         <div class="chart-container"><canvas id="flowChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- The Scientists Section -->
+        <section id="scientists" class="py-24">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <h2 class="section-title">The Guides</h2>
+                    <p class="section-subtitle mt-4 max-w-3xl mx-auto">
+                        These ideas are built on the shoulders of giants. The scientists and thinkers below laid the groundwork for understanding the interplay between our bodies, brains, and the world around us. Click on each card to learn more about their foundational contributions.
+                    </p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                    <div class="card-container h-64 perspective">
+                        <div class="card relative w-full h-full">
+                            <div class="card-face absolute w-full h-full flex flex-col justify-center items-center bg-white shadow-lg rounded-xl p-6 text-center">
+                                <h3 class="text-xl font-bold">Viktor Frankl</h3>
+                                <p class="text-amber-600 font-medium">Logotherapy</p>
+                            </div>
+                            <div class="card-face card-back absolute w-full h-full bg-amber-700 text-white shadow-lg rounded-xl p-6 text-center flex flex-col justify-center">
+                                <p class="text-sm">Holocaust survivor and psychiatrist who argued that our primary drive in life is the pursuit of meaning. His core idea: we have the freedom to choose our response in any situation.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-container h-64 perspective">
+                        <div class="card relative w-full h-full">
+                            <div class="card-face absolute w-full h-full flex flex-col justify-center items-center bg-white shadow-lg rounded-xl p-6 text-center">
+                                <h3 class="text-xl font-bold">Antonio Damasio</h3>
+                                <p class="text-amber-600 font-medium">Somatic Markers</p>
+                            </div>
+                            <div class="card-face card-back absolute w-full h-full bg-amber-700 text-white shadow-lg rounded-xl p-6 text-center flex flex-col justify-center">
+                                <p class="text-sm">Neuroscientist who showed that emotion and bodily feelings ("somatic markers") are not enemies of reason but are essential guides for making good decisions, especially under uncertainty.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-container h-64 perspective">
+                        <div class="card relative w-full h-full">
+                            <div class="card-face absolute w-full h-full flex flex-col justify-center items-center bg-white shadow-lg rounded-xl p-6 text-center">
+                                <h3 class="text-xl font-bold">Stephen Porges</h3>
+                                <p class="text-amber-600 font-medium">Polyvagal Theory</p>
+                            </div>
+                            <div class="card-face card-back absolute w-full h-full bg-amber-700 text-white shadow-lg rounded-xl p-6 text-center flex flex-col justify-center">
+                                <p class="text-sm">His theory explains how our nervous system constantly scans for cues of safety and danger, shifting us between states of social engagement, fight-or-flight, or shutdown. It's the science of feeling safe.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-container h-64 perspective">
+                        <div class="card relative w-full h-full">
+                            <div class="card-face absolute w-full h-full flex flex-col justify-center items-center bg-white shadow-lg rounded-xl p-6 text-center">
+                                <h3 class="text-xl font-bold">Mihaly Csikszentmihalyi</h3>
+                                <p class="text-amber-600 font-medium">Flow State</p>
+                            </div>
+                            <div class="card-face card-back absolute w-full h-full bg-amber-700 text-white shadow-lg rounded-xl p-6 text-center flex flex-col justify-center">
+                                <p class="text-sm">A psychologist who identified and named "Flow," the state of being so completely absorbed in a challenging but manageable task that you lose track of time. He called it the secret to happiness.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Resources Section -->
+        <section id="resources" class="py-24 bg-gray-900 text-white">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                     <h2 class="text-3xl font-bold tracking-tight sm:text-4xl text-amber-500">Further Reading</h2>
+                    <p class="mt-4 text-lg text-gray-300">Dive deeper into the science with these foundational texts and papers.</p>
+                </div>
+                <ul class="space-y-4">
+                    <li><a href="https://psycnet.apa.org/record/1950-02206-001" target="_blank" class="hover:text-amber-400 transition">Frenkel-Brunswik, E. (1949). Intolerance of ambiguity...</a></li>
+                    <li><a href="https://www.chelseagreen.com/product/thinking-in-systems/" target="_blank" class="hover:text-amber-400 transition">Meadows, D. H. (2008). Thinking in Systems: A Primer.</a></li>
+                    <li><a href="https://www.penguinrandomhouse.com/books/287319/descartes-error-by-antonio-damasio/" target="_blank" class="hover:text-amber-400 transition">Damasio, A. (1994). Descartes' Error: Emotion, Reason, and the Human Brain.</a></li>
+                    <li><a href="https://www.nature.com/articles/nrn3027" target="_blank" class="hover:text-amber-400 transition">Mayer, E. A. (2011). Gut feelings: the emerging biology of gut–brain communication.</a></li>
+                    <li><a href="https://www.beacon.org/Man-s-Search-for-Meaning-P1248.aspx" target="_blank" class="hover:text-amber-400 transition">Frankl, V. E. (1959). Man's Search for Meaning.</a></li>
+                    <li><a href="https://wwnorton.com/books/9780393707007" target="_blank" class="hover:text-amber-400 transition">Porges, S. W. (2011). The Polyvagal Theory.</a></li>
+                    <li><a href="https://www.harpercollins.com/products/flow-mihaly-csikszentmihalyi" target="_blank" class="hover:text-amber-400 transition">Csikszentmihalyi, M. (1990). Flow: The Psychology of Optimal Experience.</a></li>
+                </ul>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white">
+        <div class="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8 text-center text-gray-500 text-sm">
+            <p>&copy; 2025 Workshop Resources. An interactive exploration of cognitive rewilding.</p>
+        </div>
+    </footer>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Stimulus-Response Interaction
+            const pauseButton = document.getElementById('pause-button');
+            const stimulusLineBg = document.getElementById('stimulus-line-bg');
+            const pauseContainer = document.getElementById('pause-container');
+            const pauseNode = document.getElementById('pause');
+            let isPaused = false;
+
+            pauseButton.addEventListener('click', () => {
+                if (!isPaused) {
+                    stimulusLineBg.style.width = '0%';
+                    pauseContainer.style.width = '128px'; // md:w-32
+                    pauseNode.style.opacity = '1';
+                    pauseNode.style.transform = 'scale(1)';
+                    pauseButton.textContent = 'Reset Flow';
+                } else {
+                    stimulusLineBg.style.width = '100%';
+                    pauseContainer.style.width = '0px';
+                    pauseNode.style.opacity = '0';
+                    pauseNode.style.transform = 'scale(0.5)';
+                    pauseButton.textContent = 'Create Space';
+                }
+                isPaused = !isPaused;
+            });
+
+            // Scientist Card Flip
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                card.addEventListener('click', () => {
+                    card.classList.toggle('is-flipped');
+                });
+            });
+
+            // Tabs
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    
+                    const tabId = button.getAttribute('data-tab');
+                    tabContents.forEach(content => {
+                        if(content.id === tabId) {
+                            content.classList.remove('hidden');
+                        } else {
+                            content.classList.add('hidden');
+                        }
+                    });
+                });
+            });
+            
+            // Soma-Signaling Canvas Diagram
+            const somaCanvas = document.getElementById('soma-canvas');
+            if (somaCanvas) {
+                const ctx = somaCanvas.getContext('2d');
+                const w = somaCanvas.width = 192; // w-48
+                const h = somaCanvas.height = 192; // h-48
+
+                const drawSoma = () => {
+                    ctx.clearRect(0,0,w,h);
+                    
+                    // Head
+                    ctx.beginPath();
+                    ctx.arc(w / 2, 40, 25, 0, Math.PI * 2);
+                    ctx.fillStyle = '#E5E7EB';
+                    ctx.fill();
+
+                    // Body
+                    ctx.beginPath();
+                    ctx.moveTo(w / 2 - 30, h - 20);
+                    ctx.lineTo(w / 2, 70);
+                    ctx.lineTo(w / 2 + 30, h - 20);
+                    ctx.closePath();
+                    ctx.fillStyle = '#E5E7EB';
+                    ctx.fill();
+                    
+                    // Gut
+                    ctx.beginPath();
+                    ctx.ellipse(w/2, h/2 + 30, 20, 15, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = '#D1D5DB';
+                    ctx.fill();
+                    
+                    // Path
+                    ctx.beginPath();
+                    ctx.moveTo(w/2, h/2 + 15);
+                    ctx.bezierCurveTo(w/2 - 40, h/2, w/2 + 40, 70, w/2, 65);
+                    ctx.strokeStyle = '#D1D5DB';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([4, 4]);
+                    ctx.stroke();
+                };
+
+                let isHovered = false;
+                const parentBody = document.getElementById('soma-body');
+                parentBody.addEventListener('mouseenter', () => isHovered = true);
+                parentBody.addEventListener('mouseleave', () => isHovered = false);
+
+                const animateSoma = (time) => {
+                     ctx.clearRect(0,0,w,h);
+                    
+                    // Head
+                    ctx.beginPath();
+                    ctx.arc(w / 2, 40, 25, 0, Math.PI * 2);
+                    ctx.fillStyle = isHovered ? '#FB923C' : '#E5E7EB';
+                    ctx.fill();
+
+                    // Body
+                    ctx.beginPath();
+                    ctx.moveTo(w / 2 - 30, h - 20);
+                    ctx.lineTo(w / 2, 70);
+                    ctx.lineTo(w / 2 + 30, h - 20);
+                    ctx.closePath();
+                    ctx.fillStyle = '#E5E7EB';
+                    ctx.fill();
+                    
+                    // Gut
+                    ctx.beginPath();
+                    ctx.ellipse(w/2, h/2 + 30, 20, 15, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = isHovered ? '#FB923C' : '#D1D5DB';
+                    ctx.fill();
+                    
+                    // Path
+                    ctx.beginPath();
+                    ctx.moveTo(w/2, h/2 + 15);
+                    ctx.bezierCurveTo(w/2 - 40, h/2, w/2 + 40, 70, w/2, 65);
+                    ctx.strokeStyle = isHovered ? '#FB923C' : '#D1D5DB';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([4, 4]);
+                    if(isHovered) {
+                        ctx.lineDashOffset = -time / 100;
+                    }
+                    ctx.stroke();
+
+                    requestAnimationFrame(animateSoma);
+                };
+
+                requestAnimationFrame(animateSoma);
+            }
+
+            // Charts
+            const ambiguityDesc = document.getElementById('ambiguity-description');
+            const ambiguityData = {
+                low: "Prefers clarity, structure, and predictability. Views ambiguous situations as threatening and stressful. Motivated to find a single 'right' answer quickly.",
+                high: "Comfortable with uncertainty, novelty, and complexity. Views ambiguous situations as interesting challenges or opportunities. Can hold multiple contradictory ideas at once."
+            };
+            const ambiguityCtx = document.getElementById('ambiguityChart');
+            if (ambiguityCtx) {
+                new Chart(ambiguityCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Low Tolerance', 'High Tolerance'],
+                        datasets: [{
+                            label: 'Tendency',
+                            data: [65, 85],
+                            backgroundColor: ['#FBBF24', '#D97706'],
+                            borderColor: ['#FBBF24', '#D97706'],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            title: { display: true, text: 'Continuum of Ambiguity Tolerance' },
+                        },
+                        scales: { y: { beginAtZero: true, suggestedMax: 100 } },
+                        onClick: (e, elements) => {
+                           if (elements.length > 0) {
+                               const index = elements[0].index;
+                               ambiguityDesc.textContent = index === 0 ? ambiguityData.low : ambiguityData.high;
+                           }
+                        }
+                    }
+                });
+            }
+
+            const flowCtx = document.getElementById('flowChart');
+            if (flowCtx) {
+                new Chart(flowCtx, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [
+                            {
+                                label: 'Flow Channel',
+                                data: [{x: 0, y: 0}, {x: 10, y: 10}],
+                                fill: {
+                                    target: { value: 2 },
+                                    above: 'rgba(217, 119, 6, 0.2)',
+                                    below: 'rgba(217, 119, 6, 0.2)'
+                                },
+                                borderColor: 'rgba(217, 119, 6, 0.5)',
+                                borderWidth: 1,
+                                tension: 0.4,
+                                showLine: true,
+                                pointRadius: 0
+                            },
+                             {
+                                label: 'Flow',
+                                data: [{x: 8, y: 8.5}],
+                                backgroundColor: '#D97706',
+                                pointRadius: 8,
+                                pointHoverRadius: 10
+                            },
+                            {
+                                label: 'Anxiety',
+                                data: [{x: 3, y: 9}],
+                                backgroundColor: '#9CA3AF',
+                                pointRadius: 8,
+                                pointHoverRadius: 10
+                            },
+                            {
+                                label: 'Boredom',
+                                data: [{x: 9, y: 2}],
+                                backgroundColor: '#9CA3AF',
+                                pointRadius: 8,
+                                pointHoverRadius: 10
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (label === 'Flow') return 'Flow: High Challenge, High Skill';
+                                        if (label === 'Anxiety') return 'Anxiety: High Challenge, Low Skill';
+                                        if (label === 'Boredom') return 'Boredom: Low Challenge, High Skill';
+                                        return null;
+                                    }
+                                }
+                            },
+                            legend: { display: false },
+                            title: { display: true, text: 'The Flow Model' },
+                        },
+                        scales: {
+                            x: {
+                                type: 'linear',
+                                position: 'bottom',
+                                title: { display: true, text: 'Skill Level' },
+                                min: 0,
+                                max: 10
+                            },
+                            y: {
+                                title: { display: true, text: 'Challenge Level' },
+                                min: 0,
+                                max: 10
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Smooth scroll for nav links
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+
+            // Active nav link on scroll
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('.nav-link');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        navLinks.forEach(link => {
+                            link.classList.toggle('active', link.getAttribute('href').substring(1) === entry.target.id);
+                        });
+                    }
+                });
+            }, { rootMargin: "-50% 0px -50% 0px" });
+
+            sections.forEach(section => observer.observe(section));
+        });
+    </script>
+</body>
+</html>
